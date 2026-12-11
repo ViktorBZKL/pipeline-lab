@@ -1,72 +1,29 @@
-# Лабораторная: сквозной пайплайн — от коммита до деплоя
+# Отчет
 
-**Что делаем:** связываем всё, что изучили раньше (Git, Docker,
-CI/CD, Artifactory), в одну рабочую цепочку и добавляем к ней
-сканирование уязвимостей:
-
-```
-git push → GitHub Actions: lint → test → build → Trivy → push в GHCR
-                                                        ↓
-                            Artifactory (кэширует GHCR, staging → release)
-                                                        ↓
-                            docker compose pull → up → smoke-проверка
-```
-
-Без Kubernetes: деплоим локально через docker compose.
-
-## Как работать
-
-1. **Занятие 1** — папка `lesson1/`. Занятие вместе с преподавателем:
-   он показывает шаг на экране, вы повторяете у себя. К концу
-   занятия у каждого должна работать вся цепочка.
-2. **Занятие 2** — папка `lesson2/`, задания `task01`…`task08` по порядку.
-   Выполняете самостоятельно; после каждого блока преподаватель
-   показывает эталонное решение и разбирает типичные ошибки.
-3. В заданиях встречаются пропуски `____` и пометки `<ВПИШИТЕ ...>` —
-   подставьте свои значения.
-4. `templates/` — заготовки и сломанный workflow для задания 4.
-5. В конце каждого README — что сдать в отчёт.
-6. `slides.html` — презентация с теорией и схемой пайплайна
-   (открыть в браузере).
-
+### lesson1
 ## Подготовка
+![alt text](image.png)
 
-Нужно заранее:
+## Локальный прогон — то, что CI будет делать за нас
+![alt text](image-1.png)
 
-- аккаунт на GitHub и персональный токен (classic) с правами
-  `read:packages`, `write:packages` — создаём на занятии 1, шаг 0;
-- Docker (Docker Desktop или colima);
-- Python 3.10+ и `make`-подобный терминал;
-- jfrog CLI — настроен ещё в artifactory-lab (`jf c show`).
+## Trivy: сканируем образ и чиним
+![alt text](image-2.png)
+![alt text](image-5.png)
 
-## Оценка
+![alt text](image-3.png)
 
-lesson 2:
+## Публикуем образ в GHCR
+![alt text](image-4.png)
 
-1 и 2 - 2 балла
+## Деплой
+```
+$ curl localhost:8083
+{"service":"demo-app","version":"19c783a3781c453438fbd75fd8b87189fa1d562d"}
+```
 
-3 - 4
-
-4 - 5
-
-5 - 6
-
-6 - 7
-
-7 - 8
-
-8 - 9
-
-lesson 1 и lesson 2 выполнены полностью - 10
-
-## Про Jenkins
-
-В пайплайне используем GitHub Actions. Аналог того же пайплайна
-на Jenkins лежит в `jenkins-demo/` — преподаватель кратко покажет
-его в конце занятия 1. Подробно Jenkins разбираем отдельно —
-**на семинаре наставника**.
-
-## Что сдаём
-
-Один отчёт: по занятию 1 — скриншоты из шагов, по занятию 2 — артефакты
-из каждого задания (см. раздел «В отчёт» в каждом README).
+```
+$ docker compose -f deploy/docker-compose.yml ps
+NAME       IMAGE                                                  COMMAND                  SERVICE   CREATED         STATUS         PORTS
+demo-app   localhost:8081/docker/viktorbzkl/pipeline-lab:latest   "python -m flask --a…"   app       4 minutes ago   Up 4 minutes   0.0.0.0:8083->8000/tcp
+```
