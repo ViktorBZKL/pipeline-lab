@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app-version: ${{ github.ref_type == 'tag' && steps.meta.outputs.version || github.sha }}
+      image-digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
 
@@ -74,6 +75,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push image
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: app
@@ -84,7 +86,7 @@ jobs:
     needs: docker
     runs-on: ubuntu-latest
     env:
-      IMAGE: ghcr.io/viktorbzkl/pipeline-lab:${{ github.sha }}
+      IMAGE: ghcr.io/viktorbzkl/pipeline-lab@${{ needs.docker.outputs.image-digest }}
       EXPECTED_VERSION: ${{ needs.docker.outputs.app-version }}
     steps:
       - name: Login to GHCR
