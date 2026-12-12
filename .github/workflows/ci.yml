@@ -30,6 +30,8 @@ jobs:
   docker:
     needs: lint-test
     runs-on: ubuntu-latest
+    outputs:
+      app-version: ${{ github.ref_type == 'tag' && steps.meta.outputs.version || github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +44,7 @@ jobs:
           images: ghcr.io/viktorbzkl/pipeline-lab
           tags: |
             type=sha
+            type=raw,value=${{ github.sha }}
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
@@ -77,3 +80,54 @@ jobs:
           push: true
           build-args: APP_VERSION=${{ github.ref_type == 'tag' && steps.meta.outputs.version || github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
+  smoke:
+    needs: docker
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/viktorbzkl/pipeline-lab:${{ github.sha }}
+      EXPECTED_VERSION: ${{ needs.docker.outputs.app-version }}
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull image
+        run: docker pull "$IMAGE"
+
+      - name: Start container
+        id: start
+        run: docker run -d --name smoke-app -p 8000:8000 "$IMAGE"
+
+      - name: Check health
+        run: |
+          curl --fail --show-error --silent \
+            --retry 10 --retry-delay 2 --retry-connrefused \
+            --connect-timeout 2 --max-time 5 \
+            http://localhost:8000/health
+
+      - name: Check application version
+        run: |
+          curl --fail --show-error --silent --max-time 5 \
+            http://localhost:8000/ > response.json
+          cat response.json
+          python - <<'PY'
+          import json
+          import os
+
+          with open("response.json") as response:
+              actual = json.load(response)["version"]
+          expected = os.environ["EXPECTED_VERSION"]
+          if actual != expected:
+              raise SystemExit(f"Version mismatch: expected {expected!r}, got {actual!r}")
+          PY
+
+      - name: Show container logs
+        if: ${{ failure() && steps.start.outcome == 'success' }}
+        run: docker logs smoke-app
+
+      - name: Remove container
+        if: ${{ always() && steps.start.outcome == 'success' }}
+        run: docker rm -f smoke-app
