@@ -402,3 +402,54 @@ $ curl http://localhost:8083/
 
 Почему тег `latest` для отката не подходит, а тег-хэш или семвер — подходит?
 `latest` постоянно обновляется и не указывает на конкретную предыдущую версию. Тег-хэш или семвер позволяет выбрать нужный релиз.
+
+### task08-full-cycle
+![alt text](image-13.png)
+
+Вместо `.trivyignore` был исправлен `Dockerfile`.
+
+![alt text](image-14.png)
+
+```yml
+# Деплой приложения: образ приезжает НЕ из GHCR напрямую,
+# а через Artifactory (виртуальный docker-репозиторий).
+services:
+  app:
+    image: localhost:8081/docker-release-local/pipeline-lab:1.0.0
+    container_name: demo-app
+    ports:
+      - "8083:8000"
+    restart: unless-stopped
+```
+
+```bash
+$ curl localhost:8083/
+{"message":"New release","service":"demo-app","version":"1.0.0"}
+```
+
+![alt text](image-15.png)
+![alt text](image-16.png)
+
+```bash
+$ git tag v1.0.1
+git push origin v1.0.1
+Total 0 (delta 0), reused 0 (delta 0), pack-reused 0
+To https://github.com/ViktorBZKL/pipeline-lab.git
+ * [new tag]         v1.0.1 -> v1.0.1
+ ```
+
+```bash
+$ curl localhost:8083/
+{"message":"New release","service":"demo-app","version":"1.0.1"}
+```
+
+ ```bash
+$ docker compose -f deploy/docker-compose.yml pull
+docker compose -f deploy/docker-compose.yml up -d
+curl localhost:8083/
+[+] Pulling 1/1
+ ✔ app Pulled                                                                                                        1.4s
+[+] Running 1/0
+ ✔ Container demo-app  Running                                                                                       0.0s
+{"message":"New release","service":"demo-app","version":"1.0.0"}
+ ```
